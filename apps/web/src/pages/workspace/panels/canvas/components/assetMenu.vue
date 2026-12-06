@@ -22,6 +22,7 @@
 
 <script setup lang="ts">
 import { translate } from "@toonflow/i18n/vue";
+import { defaultFolderName } from "@/lib/defaultNames";
 import { computed, nextTick, ref, shallowRef } from "vue";
 import axios from "axios";
 import saveFile from "@/lib/saveFile";
@@ -100,7 +101,7 @@ async function createMoveFolder() {
   closeMenu();
   try {
     const { value } = await ElMessageBox.prompt("新文件夹将创建在素材库根目录", "新建文件夹", {
-      inputValue: "新建文件夹",
+      inputValue: defaultFolderName(),
       inputPattern: /^[^\\/]+$/,
       inputValidator: value => !!value?.trim() || "请输入文件夹名称",
       inputErrorMessage: "名称不能包含斜杠",

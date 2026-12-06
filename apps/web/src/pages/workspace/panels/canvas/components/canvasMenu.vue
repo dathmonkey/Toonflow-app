@@ -74,6 +74,7 @@
 <script setup lang="ts">
 import axios from "axios";
 import { locale, translate } from "@toonflow/i18n/vue";
+import { defaultCanvasName, defaultFolderName } from "@/lib/defaultNames";
 import { computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, watch, type ShallowRef } from "vue";
 import { Panel, useVueFlow, type FlowExportObject } from "@vue-flow/core";
 import { ElMessage, ElMessageBox, type DropdownInstance, type FilterNodeMethodFunction, type InputInstance, type LoadFunction, type TreeInstance } from "element-plus";
@@ -313,7 +314,7 @@ watch(() => props.directory, async (directory, _previous, onCleanup) => {
     if (cancelled) return;
     if (!canvases.value.length) {
       try {
-        const canvas = await createCanvasFile(directory, "画布1", controller.signal);
+        const canvas = await createCanvasFile(directory, defaultCanvasName(1), controller.signal);
         checkCanvasDirectory(directory, controller.signal);
         mergeCanvases([canvas]);
       } catch (err) {
@@ -497,7 +498,7 @@ async function createCanvasFile(directory: string, name?: string, signal?: Abort
   const flow = { nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 } };
   for (let number = 1; ; number++) {
     checkCanvasDirectory(directory, signal);
-    const canvasName = name ?? `画布${number}`;
+    const canvasName = name ?? defaultCanvasName(number);
     const id = `${canvasName}.json`;
     try {
       await files.writeJson(id, { toonflowCanvas: true, ...flow }, true);
@@ -591,7 +592,7 @@ async function startFolder() {
   if (pickerBusy.value || editingId.value !== null || folderDraft.value !== null) return;
   searchQuery.value = "";
   renameError.value = "";
-  folderDraft.value = "新建文件夹";
+  folderDraft.value = defaultFolderName();
   await nextTick();
   folderInput.value?.focus();
   folderInput.value?.select();
@@ -672,7 +673,7 @@ async function createMoveFolder() {
   itemMenu.value?.handleClose();
   try {
     const { value } = await ElMessageBox.prompt("新文件夹将创建在画布根目录", "新建文件夹", {
-      inputValue: "新建文件夹", confirmButtonText: "创建并移动", cancelButtonText: "取消",
+      inputValue: defaultFolderName(), confirmButtonText: "创建并移动", cancelButtonText: "取消",
       inputValidator: name => { try { normalizeFolderName(name); return true; } catch (error) { return (error as Error).message; } },
     });
     if (directory !== props.directory) return;

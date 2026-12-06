@@ -1055,6 +1055,7 @@
     "apps/web/src/components/agent/mentionMenu.vue",
     "apps/web/src/components/settings/panels/mcp/index.vue",
     "apps/web/src/components/updateBox/updateNotes.ts",
+    "apps/web/src/lib/defaultNames.ts",
     "apps/web/src/pages/workspace/index.vue"
   ],
   "数据": [
@@ -5723,6 +5724,7 @@
   ],
   "文件不存在": [
     "apps/web/src/components/settings/panels/pluginMarket/skillEditorDialog.vue",
+    "apps/server/src/routes/workspaces/files/stream.ts",
     "apps/server/src/utils/skills/files.ts"
   ],
   "技能内容格式错误": [
@@ -8414,6 +8416,9 @@
   "没有可显示的节点": [
     "apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue"
   ],
+  "白模预演TrumanMap": [
+    "apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue"
+  ],
   "目标节点的接收规则不允许整组连接，请尝试分别连接。": [
     "apps/web/src/pages/workspace/panels/canvas/components/nodeMenu.vue"
   ],
@@ -10081,7 +10086,9 @@
   ],
   "只能读取文件": [
     "apps/server/src/routes/assets/read.ts",
-    "apps/server/src/routes/workspaces/files/read.ts"
+    "apps/server/src/routes/workspaces/files/link.ts",
+    "apps/server/src/routes/workspaces/files/read.ts",
+    "apps/server/src/routes/workspaces/files/stream.ts"
   ],
   "请发送文件原始内容": [
     "apps/server/src/routes/assets/save.ts",
@@ -13453,6 +13460,12 @@
   ],
   "无法打开 macOS 系统安装器": [
     "apps/desktop/src/update/macInstaller.ts"
+  ],
+  "macOS 安装包发行标识目录无效。": [
+    "apps/desktop/src/update/macPackageIdentity.ts"
+  ],
+  "macOS 安装包发行标识无效。": [
+    "apps/desktop/src/update/macPackageIdentity.ts"
   ],
   "磁盘上的 Toonflow 已更新，请退出并重新打开应用。": [
     "apps/desktop/src/update/macPkgUpdater.ts"

@@ -10,7 +10,7 @@ import { readFile, stat } from "@toonflow/file";
 import { resolveWorkspacePath } from "@/utils/workspace/files";
 import { getReadableFileMimeType } from "@/lib/documentFormats";
 import { readDocument } from "@/utils/documents";
-import { getConfiguredProviders, getModelLimits, getModelReasoning, getProviderBaseUrl, providerSchema } from "@/utils/ai/provider";
+import { getConfiguredProviders, getModelLimits, getModelReasoning, getProviderBaseUrl, keylessPlaceholder, providerSchema } from "@/utils/ai/provider";
 import { modelGateway, requireDirectModelAccess } from "@/utils/multiTenant/gateway";
 import { createBillingUsageTracker } from "@/utils/ai/billingUsage";
 
@@ -211,7 +211,7 @@ export function streamAi(
       ? { ...message, provider: model.provider, model: model.id } : message),
   } : context;
   const stream = aiApis[provider.protocol].streamSimple(model, { ...requestContext, tools: portableTools(context.tools) }, {
-    apiKey: provider.apiKey,
+    apiKey: keylessPlaceholder(provider),
     headers: provider.headers,
     signal,
     ...(configured.route ? { maxTokens: configuredModel.maxOutputTokens } : {}),

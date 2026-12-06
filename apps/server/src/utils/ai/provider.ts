@@ -25,6 +25,11 @@ export function getProviderBaseUrl(apiUrl: string, protocol: string) {
   return url.href.replace(/\/+$/, "");
 }
 
+/** Keyless local services (e.g. Ollama) still need a non-empty key for the OpenAI-compatible SDK; they ignore it. */
+export function keylessPlaceholder(provider: { apiKey: string; headers?: Record<string, string> }) {
+  return provider.apiKey || (Object.keys(provider.headers ?? {}).length ? "" : "no-key-required");
+}
+
 export const reasoningEffortsSchema = z.union([
   z.literal(false),
   z.partialRecord(z.enum(thinkingLevels), z.string().min(1).refine(value => value.trim() === value, "接口值不能包含首尾空白").nullable())

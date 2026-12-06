@@ -2,6 +2,7 @@ import { InMemoryCredentialStore } from "@earendil-works/pi-ai";
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import type { ThinkingLevel } from "@/lib/modelReasoning";
 import { getConfiguredModel } from "@/utils/ai";
+import { keylessPlaceholder } from "@/utils/ai/provider";
 import { currentIdentity } from "@/utils/multiTenant/context";
 import { t } from "@/lib/i18n";
 
@@ -54,7 +55,7 @@ export async function createAgentModel(providerId: string, modelId: string, thin
         return { auth: { headers: provider.headers }, source: "configured provider" };
       } } },
     });
-  } else await runtime.setRuntimeApiKey(providerId, provider.apiKey);
+  } else await runtime.setRuntimeApiKey(providerId, keylessPlaceholder(provider));
   const runtimeModel = runtime.getModel(providerId, model.id);
   if (!runtimeModel) throw Object.assign(new Error("模型运行时初始化失败"), { status: 503 });
   // ACT: 只关联本次运行的凭据快照；持久配置与版本仍由 SQL 管理，子 Agent 共用 runtime 时沿用同一快照。

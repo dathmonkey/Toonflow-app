@@ -99,6 +99,7 @@
 import { computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import axios from "axios";
 import { t } from "@toonflow/i18n/vue";
+import { defaultFolderName } from "@/lib/defaultNames";
 import { ElMessage, ElTree, type InputInstance, type TreeNodeData } from "element-plus";
 import { IconChevronRight, IconDots, IconEye, IconFile, IconFolder, IconFolderOpen, IconFolderPlus, IconMusic, IconPhoto, IconSearch, IconUpload, IconVideo, IconX } from "@tabler/icons-vue";
 import type { NodeOutput } from "@toonflow/nodes-scaffold/values";
@@ -195,7 +196,7 @@ function collapseFolder(path: string) {
 const displayEntries = computed(() => {
   function withDraft(items: AssetEntry[], parent: string): AssetEntry[] {
     const children = items.map(item => item.children ? { ...item, children: withDraft(item.children, item.path) } : item);
-    if (newFolderParent.value === parent) children.push({ name: "新建文件夹", path: `${parent}/:newFolder`, type: "directory", draft: true });
+    if (newFolderParent.value === parent) children.push({ name: defaultFolderName(), path: `${parent}/:newFolder`, type: "directory", draft: true });
     return children;
   }
   return newFolderParent.value === undefined ? entries.value : withDraft(entries.value, ".");
@@ -211,7 +212,7 @@ async function startFolder() {
   searchQuery.value = "";
   expandFolder(folder.value);
   newFolderParent.value = folder.value;
-  newFolderName.value = "新建文件夹";
+  newFolderName.value = defaultFolderName();
   await nextTick();
   await nextTick();
   folderInput.value?.select();
@@ -337,7 +338,7 @@ function selectFolder(entry: AssetEntry) {
 }
 
 async function startSaveFolder() {
-  saveFolderName.value = "新建文件夹";
+  saveFolderName.value = defaultFolderName();
   await nextTick();
   saveFolderInput.value?.select();
 }

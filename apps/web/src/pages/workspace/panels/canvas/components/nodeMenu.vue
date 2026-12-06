@@ -97,7 +97,7 @@ import { ElMessage } from "element-plus";
 import type { DropdownInstance } from "element-plus";
 import selectionHandle from "./selectionHandle.vue";
 import cascadeMenuItems, { type CascadeMenuItem } from "@toonflow/node-shared/cascadeMenuItems";
-import { translate } from "@toonflow/i18n/vue";
+import { markMessages, translate } from "@toonflow/i18n/vue";
 import { generalSettings } from "@/stores/settings";
 import { filterNodeMenu, resolveNodeMenu } from "@toonflow/server/nodeMenu";
 import { getSelectionConnections } from "../selectionConnections";
@@ -167,8 +167,11 @@ const canArrangeSelection = computed(() => {
       && Number.isFinite(node.dimensions.height) && node.dimensions.height > 0);
 });
 const canSaveSelection = computed(() => getSelectionTree(selectedNodes.value, flow.getNodes.value).some(node => getAssetOutputs(node.data ?? {}).length));
+// 插件元数据保留中文原名；菜单展示和新节点的默认名称跟随界面语言。宿主其他位置未出现的内置节点名在此登记以便抽取。
+markMessages(["白模预演TrumanMap"]);
+const localizedNodes = computed(() => remoteNodes.map(node => ({ ...node, label: translate(node.label) })));
 const filteredNodes = computed(() => {
-  const nodes = remoteNodes.map(node => ({
+  const nodes = localizedNodes.value.map(node => ({
     ...node,
     icon: (flow.nodeTypes?.value?.[node.type] as { icon?: Component } | undefined)?.icon ?? IconBox,
   }));
@@ -192,7 +195,7 @@ const filteredNodes = computed(() => {
 });
 
 const menuItems = computed(() => filterNodeMenu(
-  resolveNodeMenu(generalSettings.value.nodeMenu, remoteNodes),
+  resolveNodeMenu(generalSettings.value.nodeMenu, localizedNodes.value),
   new Set(filteredNodes.value.map(node => node.type)),
 ));
 

@@ -60,7 +60,8 @@
 </template>
 
 <script setup lang="ts">
-import { translate } from "@toonflow/i18n/vue";
+import { locale, translate } from "@toonflow/i18n/vue";
+import { defaultCanvasName } from "@/lib/defaultNames";
 import axios from "axios";
 import { defineAsyncComponent, onMounted, onUnmounted, provide, ref, watch } from "vue";
 import { useRouter } from "vue-router";
@@ -195,6 +196,8 @@ async function loadAdvertisements() {
     };
     return;
   }
+  // Remote promotions are published in Chinese only; skip them for other interface languages.
+  if (!locale.value.startsWith("zh")) return;
   try {
     const result = await http<HomeAdvertisements>({ method: "GET", url: "/api/channel/community/getAdvertisements", signal: pageLifetime.signal });
     if (!pageLifetime.signal.aborted) advertisements.value = result;
@@ -279,7 +282,7 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
   try {
     const { directory, empty } = await useWorkspaceFiles(path).list();
     if (request && !empty) return ElMessage.warning("该文件夹不为空，请重新选择空文件夹；已有项目请使用“新建项目”入口或点击项目列表打开。");
-    if (empty) await useWorkspaceFiles(directory).writeJson("画布1.json", { toonflowCanvas: true, nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 } }, true);
+    if (empty) await useWorkspaceFiles(directory).writeJson(`${defaultCanvasName(1)}.json`, { toonflowCanvas: true, nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 } }, true);
     await workspaceStore.openProject(directory);
     if (request && (request.prompt.trim() || request.attachments?.length)) {
       workspaceStore.pendingAgentMessage = { ...request, directory: workspaceStore.project!.directory };
