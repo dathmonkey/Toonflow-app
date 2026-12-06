@@ -36,5 +36,8 @@
   "英文": "English",
   "语种": "Language",
   "暂无生成音频": "No generated audio yet",
-  "中文": "Chinese"
+  "中文": "Chinese",
+  "音色": "Voice",
+  "默认音色": "Default voice",
+  "音频音色": "Audio voice"
 }

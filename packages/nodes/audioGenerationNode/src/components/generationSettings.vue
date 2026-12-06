@@ -25,6 +25,12 @@
           <span class="fieldLabel">输出格式</span>
           <el-segmented v-model="format" :options="formats" :disabled="disabled" block aria-label="音频输出格式" />
         </div>
+        <div v-if="model?.voices?.length" class="settingField">
+          <span class="fieldLabel">音色</span>
+          <el-select v-model="voice" :disabled="disabled" clearable placeholder="默认音色" aria-label="音频音色" :teleported="false">
+            <el-option v-for="item in model.voices" :key="item.voice" :label="item.title" :value="item.voice" />
+          </el-select>
+        </div>
       </div>
       <div class="settingsSummary">{{ languageLabel }} · {{ sampleRate / 1000 }} kHz · {{ formatLabels[format] ?? format }}</div>
       <modelForm v-model="other" :rules="model?.rules" :disabled="disabled" />
@@ -34,7 +40,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { ElButton, ElPopover, ElSegmented } from "element-plus";
+import { ElButton, ElOption, ElPopover, ElSegmented, ElSelect } from "element-plus";
 import { IconAdjustmentsHorizontal, IconChevronDown, IconChevronUp } from "@tabler/icons-vue";
 import type { NodeMediaModel } from "@toonflow/nodes-scaffold/runtime";
 import modelForm from "@toonflow/node-shared/modelForm";
@@ -45,6 +51,7 @@ const settingsVisible = ref(false);
 const language = defineModel<string>("language", { required: true });
 const sampleRate = defineModel<number>("sampleRate", { required: true });
 const format = defineModel<string>("format", { required: true });
+const voice = defineModel<string>("voice", { required: true });
 const other = defineModel<Record<string, unknown>>("other", { required: true });
 const formatLabels: Record<string, string> = { wav: "WAV", mp3: "MP3", pcm: "PCM", ogg_opus: "Ogg Opus" };
 const sampleRates = sampleRateOptions.map(value => ({ label: `${value / 1000}k`, value }));

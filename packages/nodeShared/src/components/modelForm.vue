@@ -8,7 +8,7 @@
 import { computed } from "vue";
 import formCreate, { type Options } from "@form-create/element-ui";
 import {
-  ElForm, ElFormItem, ElRow, ElCol, ElInput, ElInputNumber, ElSwitch,
+  ElForm, ElFormItem, ElRow, ElCol, ElInput, ElInputNumber, ElSlider, ElSwitch,
   ElSelect, ElOption, ElCheckbox, ElCheckboxGroup, ElRadio, ElRadioGroup,
 } from "element-plus";
 import type { NodeMediaModel } from "@toonflow/nodes-scaffold/runtime";
@@ -25,7 +25,7 @@ const formOptions = computed<Options>(() => ({
 
 for (const [name, component] of Object.entries({
   "el-form": ElForm, "el-form-item": ElFormItem, "el-row": ElRow, "el-col": ElCol,
-  "el-input": ElInput, "el-input-number": ElInputNumber, "el-switch": ElSwitch,
+  "el-input": ElInput, "el-input-number": ElInputNumber, "el-slider": ElSlider, "el-switch": ElSwitch,
   "el-select": ElSelect, "el-option": ElOption, "el-checkbox": ElCheckbox,
   "el-checkbox-group": ElCheckboxGroup, "el-radio": ElRadio, "el-radio-group": ElRadioGroup,
 })) formCreate.component(name, component);

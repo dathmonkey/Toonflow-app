@@ -32,7 +32,7 @@ type Workflow = Record<string, { class_type: string; inputs: Record<string, unkn
 export default {
   id: "localComfyUI",
   label: "ComfyUI (local)",
-  version: "2.2.0",
+  version: "2.3.0",
   readme: "Runs image, video, voice and lip-sync generation on your own computer. Images use SDXL checkpoints (text-to-image, or image-to-image restyle from one reference). Video uses Wan 2.2 image-to-video 14B with the LightX2V 4-step LoRAs; add an optional end frame to chain shots smoothly. Talking video uses InfiniteTalk: give it one image and one speech clip (up to 60 seconds) and it animates the face to the speech; the video runs as long as the speech, and each extra 3 seconds adds another generation pass. Voice uses IndexTTS2: pick a sample voice or connect a 5-20 second audio clip to clone, and optionally describe the emotion. Keep ComfyUI and the IndexTTS2 voice service (localProviders/indexTtsServer.py) running while you generate.",
   rules: [{
     type: "input", field: "comfyUrl", title: "ComfyUI address", value: "http://127.0.0.1:8188",
@@ -42,9 +42,9 @@ export default {
     validate: [{ required: true, message: "Enter the voice service address" }],
   }],
   models: [
-    { id: "sdxl-realvis5", label: "RealVisXL V5 (photoreal, SDXL)", type: "image", mode: ["text", "singleImage"], imageSizes: ["1K"], imageRatios: ["9:16", "16:9", "1:1", "3:4", "4:3"] },
-    { id: "sdxl-juggernaut11", label: "Juggernaut XI (cinematic, SDXL)", type: "image", mode: ["text", "singleImage"], imageSizes: ["1K"], imageRatios: ["9:16", "16:9", "1:1", "3:4", "4:3"] },
-    { id: "sdxl-arthemy-comics", label: "Arthemy Comics (illustrated, Illustrious)", type: "image", mode: ["text", "singleImage"], imageSizes: ["1K"], imageRatios: ["9:16", "16:9", "1:1", "3:4", "4:3"] },
+    { id: "sdxl-realvis5", label: "RealVisXL V5 (photoreal, SDXL)", type: "image", mode: ["text", "singleImage"], imageSizes: ["1K"], imageRatios: ["9:16", "16:9", "1:1", "3:4", "4:3"], rules: [{ type: "slider", field: "strength", title: "Restyle strength (with a reference image: higher changes it more)", value: 0.55, props: { min: 0.1, max: 1, step: 0.05 } }] },
+    { id: "sdxl-juggernaut11", label: "Juggernaut XI (cinematic, SDXL)", type: "image", mode: ["text", "singleImage"], imageSizes: ["1K"], imageRatios: ["9:16", "16:9", "1:1", "3:4", "4:3"], rules: [{ type: "slider", field: "strength", title: "Restyle strength (with a reference image: higher changes it more)", value: 0.55, props: { min: 0.1, max: 1, step: 0.05 } }] },
+    { id: "sdxl-arthemy-comics", label: "Arthemy Comics (illustrated, Illustrious)", type: "image", mode: ["text", "singleImage"], imageSizes: ["1K"], imageRatios: ["9:16", "16:9", "1:1", "3:4", "4:3"], rules: [{ type: "slider", field: "strength", title: "Restyle strength (with a reference image: higher changes it more)", value: 0.55, props: { min: 0.1, max: 1, step: 0.05 } }] },
     {
       id: "wan22-i2v-fast", label: "Wan 2.2 image-to-video (4-step)", type: "video", audio: false,
       mode: ["singleImage", "endFrameOptional"],
