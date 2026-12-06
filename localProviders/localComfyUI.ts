@@ -32,8 +32,8 @@ type Workflow = Record<string, { class_type: string; inputs: Record<string, unkn
 export default {
   id: "localComfyUI",
   label: "ComfyUI (local)",
-  version: "2.1.0",
-  readme: "Runs image, video, voice and lip-sync generation on your own computer. Images use SDXL checkpoints (text-to-image, or image-to-image restyle from one reference). Video uses Wan 2.2 image-to-video 14B with the LightX2V 4-step LoRAs; add an optional end frame to chain shots smoothly. Talking video uses InfiniteTalk: give it one image and one speech clip (up to about 3 seconds) and it animates the face to the speech. Voice uses IndexTTS2: pick a sample voice or connect a 5-20 second audio clip to clone, and optionally describe the emotion. Keep ComfyUI and the IndexTTS2 voice service (localProviders/indexTtsServer.py) running while you generate.",
+  version: "2.2.0",
+  readme: "Runs image, video, voice and lip-sync generation on your own computer. Images use SDXL checkpoints (text-to-image, or image-to-image restyle from one reference). Video uses Wan 2.2 image-to-video 14B with the LightX2V 4-step LoRAs; add an optional end frame to chain shots smoothly. Talking video uses InfiniteTalk: give it one image and one speech clip (up to 60 seconds) and it animates the face to the speech; the video runs as long as the speech, and each extra 3 seconds adds another generation pass. Voice uses IndexTTS2: pick a sample voice or connect a 5-20 second audio clip to clone, and optionally describe the emotion. Keep ComfyUI and the IndexTTS2 voice service (localProviders/indexTtsServer.py) running while you generate.",
   rules: [{
     type: "input", field: "comfyUrl", title: "ComfyUI address", value: "http://127.0.0.1:8188",
     validate: [{ required: true, message: "Enter the ComfyUI address" }],
@@ -53,7 +53,7 @@ export default {
     {
       id: "infinitetalk-480p", label: "InfiniteTalk lip-sync (Wan 2.1, image + speech)", type: "video", audio: false,
       mode: [["imageReference:1", "audioReference:1"]],
-      durationResolutionMap: [{ duration: [3], resolution: ["480p"], ratio: ["9:16", "16:9", "1:1"] }],
+      durationResolutionMap: [{ duration: [3, 5, 10, 15, 20, 30, 60], resolution: ["480p"], ratio: ["9:16", "16:9", "1:1"] }],
     },
     {
       id: "indextts2", label: "IndexTTS2 voice (clone + emotion)", type: "audio",
@@ -228,12 +228,19 @@ async function talkingVideo(this: Context, request: VideoRequest): Promise<Media
   if (!size) throw new Error("Unsupported aspect ratio");
 
   const base = comfyBase(this.config.comfyUrl);
-  const signal = withTimeout(this.signal, 45 * 60_000);
-  const speechBytes = await mediaBytes.call(this, speech, signal);
-  // InfiniteTalk renders at 25 fps in 4n+1 frame blocks. ACT: one generation pass, capped at 81 frames (3.2 s);
-  // longer lines need the previous_frames extension chain from ComfyUI's InfiniteTalk template.
-  const seconds = wavSeconds(speechBytes.data) ?? 3.2;
-  const length = Math.max(5, Math.min(81, Math.floor((seconds * 25 - 1) / 4) * 4 + 1));
+  const speechBytes = await mediaBytes.call(this, speech, withTimeout(this.signal, 5 * 60_000));
+  // Non-WAV speech has no cheap length reading, so it falls back to the duration picked in the node.
+  const seconds = wavSeconds(speechBytes.data) ?? request.duration ?? 3.2;
+  // ACT: long lines run as one ComfyUI job of chained passes; 60 s (about 21 passes) bounds the time and the
+  // frames held in memory. Longer scenes should be split into lines.
+  if (seconds > 60) throw new Error("Speech clips can be at most 60 seconds; split longer dialogue into separate lines");
+  // InfiniteTalk renders 25 fps in passes of up to 81 frames (4n+1). Each later pass re-reads the last 9 frames as
+  // motion context, continues the audio from there, and adds 72 new frames.
+  const blockLength = (frames: number) => Math.max(5, Math.min(81, Math.ceil((frames - 1) / 4) * 4 + 1));
+  const totalFrames = Math.max(5, Math.round(seconds * 25));
+  const passes = [blockLength(totalFrames)];
+  for (let made = passes[0]; made < totalFrames; made += passes[passes.length - 1] - 9) passes.push(blockLength(totalFrames - made + 9));
+  const signal = withTimeout(this.signal, (10 + 5 * passes.length) * 60_000);
   const imageName = await uploadFile.call(this, base, image, signal);
   const audioName = await uploadFile.call(this, base, { type: "binary", ...speechBytes }, signal);
   const workflow: Workflow = {
@@ -248,23 +255,34 @@ async function talkingVideo(this: Context, request: VideoRequest): Promise<Media
     "9": { class_type: "LoadImage", inputs: { image: imageName } },
     "10": { class_type: "CLIPTextEncode", inputs: { clip: ["3", 0], text: request.prompt?.trim() || "A person is talking, natural head movement." } },
     "11": { class_type: "ConditioningZeroOut", inputs: { conditioning: ["10", 0] } },
-    "12": {
+    "12": { class_type: "KSamplerSelect", inputs: { sampler_name: "euler" } },
+  };
+  const seed = randomSeed();
+  let frames: [string, number] | undefined;
+  passes.forEach((length, index) => {
+    const id = (offset: number) => String(100 + index * 10 + offset);
+    workflow[id(0)] = {
       class_type: "WanInfiniteTalkToVideo",
       inputs: {
         mode: "single_speaker", model: ["2", 0], model_patch: ["5", 0], positive: ["10", 0], negative: ["11", 0], vae: ["4", 0],
-        width: size[0], height: size[1], length, audio_encoder_output_1: ["8", 0], motion_frame_count: 9, audio_scale: 1, start_image: ["9", 0],
+        width: size[0], height: size[1], length, audio_encoder_output_1: ["8", 0], motion_frame_count: 9, audio_scale: 1,
+        start_image: ["9", 0], ...(frames ? { previous_frames: frames } : {}),
       },
-    },
-    "13": { class_type: "KSamplerSelect", inputs: { sampler_name: "euler" } },
-    "14": { class_type: "BasicScheduler", inputs: { model: ["12", 0], scheduler: "normal", steps: 6, denoise: 1 } },
-    "15": { class_type: "CFGGuider", inputs: { model: ["12", 0], positive: ["12", 1], negative: ["12", 2], cfg: 1 } },
-    "16": { class_type: "RandomNoise", inputs: { noise_seed: randomSeed() } },
-    "17": { class_type: "SamplerCustomAdvanced", inputs: { noise: ["16", 0], guider: ["15", 0], sampler: ["13", 0], sigmas: ["14", 0], latent_image: ["12", 3] } },
-    "18": { class_type: "VAEDecode", inputs: { samples: ["17", 0], vae: ["4", 0] } },
-    "19": { class_type: "CreateVideo", inputs: { images: ["18", 0], audio: ["7", 0], fps: 25 } },
-    "20": { class_type: "SaveVideo", inputs: { video: ["19", 0], filename_prefix: "toonflow/talk", format: "mp4", codec: "h264" } },
-  };
-  const files = await runWorkflow.call(this, base, workflow, "20", signal);
+    };
+    workflow[id(1)] = { class_type: "BasicScheduler", inputs: { model: [id(0), 0], scheduler: "normal", steps: 6, denoise: 1 } };
+    workflow[id(2)] = { class_type: "CFGGuider", inputs: { model: [id(0), 0], positive: [id(0), 1], negative: [id(0), 2], cfg: 1 } };
+    workflow[id(3)] = { class_type: "RandomNoise", inputs: { noise_seed: seed + index } };
+    workflow[id(4)] = { class_type: "SamplerCustomAdvanced", inputs: { noise: [id(3), 0], guider: [id(2), 0], sampler: ["12", 0], sigmas: [id(1), 0], latent_image: [id(0), 3] } };
+    workflow[id(5)] = { class_type: "VAEDecode", inputs: { samples: [id(4), 0], vae: ["4", 0] } };
+    if (!frames) return void (frames = [id(5), 0]);
+    // Drop the 9 overlapping context frames before appending this pass.
+    workflow[id(6)] = { class_type: "ImageFromBatch", inputs: { image: [id(5), 0], batch_index: 9, length: 4096 } };
+    workflow[id(7)] = { class_type: "ImageBatch", inputs: { image1: frames, image2: [id(6), 0] } };
+    frames = [id(7), 0];
+  });
+  workflow["20"] = { class_type: "CreateVideo", inputs: { images: frames, audio: ["7", 0], fps: 25 } };
+  workflow["21"] = { class_type: "SaveVideo", inputs: { video: ["20", 0], filename_prefix: "toonflow/talk", format: "mp4", codec: "h264" } };
+  const files = await runWorkflow.call(this, base, workflow, "21", signal);
   const video = files.find(file => /\.(mp4|webm|mov|mkv)$/i.test(file.filename));
   if (!video) throw new Error("ComfyUI finished but returned no video file");
   return [await download.call(this, base, video, "video", signal)];
