@@ -32,8 +32,8 @@ type Workflow = Record<string, { class_type: string; inputs: Record<string, unkn
 export default {
   id: "localComfyUI",
   label: "ComfyUI (local)",
-  version: "2.3.0",
-  readme: "Runs image, video, voice and lip-sync generation on your own computer. Images use SDXL checkpoints (text-to-image, or image-to-image restyle from one reference). Video uses Wan 2.2 image-to-video 14B with the LightX2V 4-step LoRAs; add an optional end frame to chain shots smoothly. Talking video uses InfiniteTalk: give it one image and one speech clip (up to 60 seconds) and it animates the face to the speech; the video runs as long as the speech, and each extra 3 seconds adds another generation pass. Voice uses IndexTTS2: pick a sample voice or connect a 5-20 second audio clip to clone, and optionally describe the emotion. Keep ComfyUI and the IndexTTS2 voice service (localProviders/indexTtsServer.py) running while you generate.",
+  version: "2.4.0",
+  readme: "Runs image, video, voice and lip-sync generation on your own computer. Images use SDXL checkpoints (text-to-image, or image-to-image restyle from one reference). Video uses Wan 2.2 image-to-video 14B with the LightX2V 4-step LoRAs; add an optional end frame to chain shots smoothly. Talking video uses InfiniteTalk: give it one image and one speech clip (up to 60 seconds) and it animates the face to the speech, at 480p or 720p (720p takes several times longer); the video runs as long as the speech, and each extra 3 seconds adds another generation pass. Voice uses IndexTTS2: pick a sample voice or connect a 5-20 second audio clip to clone, and optionally describe the emotion. Keep ComfyUI and the IndexTTS2 voice service (localProviders/indexTtsServer.py) running while you generate.",
   rules: [{
     type: "input", field: "comfyUrl", title: "ComfyUI address", value: "http://127.0.0.1:8188",
     validate: [{ required: true, message: "Enter the ComfyUI address" }],
@@ -51,9 +51,10 @@ export default {
       durationResolutionMap: [{ duration: [3, 5], resolution: ["480p", "720p"], ratio: ["9:16", "16:9", "1:1"] }],
     },
     {
+      // The id keeps its original name so canvases that already use it keep working; 720p is a resolution choice.
       id: "infinitetalk-480p", label: "InfiniteTalk lip-sync (Wan 2.1, image + speech)", type: "video", audio: false,
       mode: [["imageReference:1", "audioReference:1"]],
-      durationResolutionMap: [{ duration: [3, 5, 10, 15, 20, 30, 60], resolution: ["480p"], ratio: ["9:16", "16:9", "1:1"] }],
+      durationResolutionMap: [{ duration: [3, 5, 10, 15, 20, 30, 60], resolution: ["480p", "720p"], ratio: ["9:16", "16:9", "1:1"] }],
     },
     {
       id: "indextts2", label: "IndexTTS2 voice (clone + emotion)", type: "audio",
@@ -223,9 +224,13 @@ async function talkingVideo(this: Context, request: VideoRequest): Promise<Media
   const speech = request.audios?.[0];
   if (!image || !speech) throw new Error("Connect one image of the speaker and one speech clip");
   if ((request.images?.length ?? 0) > 1 || (request.audios?.length ?? 0) > 1 || request.videos?.length) throw new Error("Use exactly one image and one speech clip");
-  const dims: Record<string, [number, number]> = { "9:16": [480, 832], "16:9": [832, 480], "1:1": [640, 640] };
-  const size = dims[request.ratio ?? "9:16"];
-  if (!size) throw new Error("Unsupported aspect ratio");
+  const dims: Record<string, Record<string, [number, number]>> = {
+    "480p": { "9:16": [480, 832], "16:9": [832, 480], "1:1": [640, 640] },
+    "720p": { "9:16": [720, 1280], "16:9": [1280, 720], "1:1": [960, 960] },
+  };
+  const resolution = request.resolution ?? "480p";
+  const size = dims[resolution]?.[request.ratio ?? "9:16"];
+  if (!size) throw new Error("Unsupported resolution or aspect ratio");
 
   const base = comfyBase(this.config.comfyUrl);
   const speechBytes = await mediaBytes.call(this, speech, withTimeout(this.signal, 5 * 60_000));
@@ -240,11 +245,12 @@ async function talkingVideo(this: Context, request: VideoRequest): Promise<Media
   const totalFrames = Math.max(5, Math.round(seconds * 25));
   const passes = [blockLength(totalFrames)];
   for (let made = passes[0]; made < totalFrames; made += passes[passes.length - 1] - 9) passes.push(blockLength(totalFrames - made + 9));
-  const signal = withTimeout(this.signal, (10 + 5 * passes.length) * 60_000);
+  const signal = withTimeout(this.signal, (10 + (resolution === "720p" ? 15 : 5) * passes.length) * 60_000);
   const imageName = await uploadFile.call(this, base, image, signal);
   const audioName = await uploadFile.call(this, base, { type: "binary", ...speechBytes }, signal);
   const workflow: Workflow = {
-    "1": { class_type: "UNETLoader", inputs: { unet_name: "Wan2_1-I2V-14B-480p_fp8_e4m3fn_scaled_KJ.safetensors", weight_dtype: "default" } },
+    "1": { class_type: "UNETLoader", inputs: { unet_name: `Wan2_1-I2V-14B-${resolution}_fp8_e4m3fn_scaled_KJ.safetensors`, weight_dtype: "default" } },
+    // ACT: LightX2V only publishes a 480p step-distill LoRA; it is reused for the 720p base model.
     "2": { class_type: "LoraLoaderModelOnly", inputs: { model: ["1", 0], lora_name: "lightx2v_I2V_14B_480p_cfg_step_distill_rank64_bf16.safetensors", strength_model: 1 } },
     "3": { class_type: "CLIPLoader", inputs: { clip_name: "umt5_xxl_fp8_e4m3fn_scaled.safetensors", type: "wan" } },
     "4": { class_type: "VAELoader", inputs: { vae_name: "wan_2.1_vae.safetensors" } },
